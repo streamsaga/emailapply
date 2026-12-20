@@ -18,6 +18,13 @@ export function createOAuth2Client() {
       'GOOGLE_OAUTH_NOT_CONFIGURED',
     )
   }
+  if (!env.GOOGLE_REDIRECT_URI.endsWith('/api/auth/google/callback')) {
+    throw new AppError(
+      'GOOGLE_REDIRECT_URI must end with /api/auth/google/callback (e.g. http://localhost:5000/api/auth/google/callback).',
+      500,
+      'INVALID_GOOGLE_REDIRECT_URI',
+    )
+  }
   return new google.auth.OAuth2(
     env.GOOGLE_CLIENT_ID,
     env.GOOGLE_CLIENT_SECRET,
