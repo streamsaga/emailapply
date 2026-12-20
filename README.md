@@ -2,34 +2,73 @@
 
 **Apply Smarter. Connect Faster.**
 
-A Gmail-powered personalized job application automation SaaS web application built with React, Vite, TypeScript, Tailwind CSS v4, Radix UI primitives, Lucide icons, Recharts, and React Router.
+A full-stack Gmail-powered personalized job application automation platform, organized into cleanly separated deployable folders.
 
-## Features
+## Repository Structure
 
-- **Overview Dashboard** — KPI metrics, 14-day Recharts performance chart, Gmail connection & quota widget, quick actions, recent campaigns, and sending activity.
-- **Companies CRM** — Search, filtering, sorting, bulk selection/actions, add/edit/delete records, loading skeletons, empty states, and a **5-step CSV Import Wizard** with email syntax validation and deduplication.
-- **Email Templates** — Two-column editor with formatting toolbar, dynamic variable insertion (`{{company_name}}`, `{{hr_name}}`, `{{job_position}}`, `{{job_type}}`, `{{sender_name}}`, `{{portfolio_url}}`), missing/unknown variable warnings, and safe live preview.
-- **Resume Manager** — Drag-and-drop PDF upload, versioned preview cards, default resume selection, rename/delete dialogs, and inline PDF preview modal.
-- **Campaign Creation Wizard** — 6-step builder requiring **explicit user approval** before any email is queued.
-- **Sending Queue** — Progress bar, live counters, pause/resume/cancel campaign actions, retry eligible failures, error-detail modal, and simulated dispatch.
-- **Replies** — Gmail thread list, filtering, split-pane conversation viewer, status updates, and reply composer.
-- **Analytics** — Transparent reporting separating *Accepted by Gmail*, *Delivered (not directly reported)*, *Bounced (DSN detected)*, *Failed*, and *Replied* — zero fabricated open tracking.
-- **Settings** — Profile, Gmail OAuth connection card, email signature, default resume, sending preferences, notifications, security, and account management.
-- **Light & Dark Themes** — Full light (`#F8FAFC` / `#FFFFFF`) and dark (`#0B0D12` / `#151923`) themes with no-flash initialization and collapsible responsive sidebar navigation.
+```text
+EmailproJ/
+├── frontend/     # React + Vite + TypeScript SaaS app (deploy on Vercel)
+├── server/       # Express API + BullMQ email worker (deploy on Render)
+├── supabase/     # PostgreSQL migrations & Row Level Security (RLS)
+├── render.yaml   # Render blueprint (API web service + background worker)
+└── README.md
+```
 
-## Getting Started
+## Environment Setup
+
+Copy the example files and fill in your real credentials (**never commit `.env` files**):
 
 ```bash
+cp frontend/.env.example frontend/.env
+cp server/.env.example server/.env
+```
+
+- **Frontend (`frontend/.env`):** `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+- **Backend & Worker (`server/.env`):** `PORT`, `NODE_ENV`, `CLIENT_URL`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`, `REDIS_URL`.
+
+## Database Migration
+
+Apply [supabase/migrations/0001_initial_schema.sql](supabase/migrations/0001_initial_schema.sql) in your Supabase SQL Editor or via `supabase db push`.
+
+## Local Development
+
+```bash
+# Terminal 1 — Frontend
+cd frontend
 npm install
 npm run dev
+
+# Terminal 2 — Backend API
+cd server
+npm install
+npm run dev
+
+# Terminal 3 — Email Worker (requires Redis + Supabase)
+cd server
+npm run worker:dev
 ```
 
-Build for production:
+## Automated Tests
+
+Tests strictly mock Gmail/external APIs and never send real emails:
 
 ```bash
-npm run build
+cd server
+npm test
 ```
 
-## Architecture Note
+## Production Deployment
 
-Mock data and simulated OAuth/API calls are isolated in `src/data/mockData.ts` and `src/services/api.ts`, with client-side persistence via `localStorage` in `src/context/AppContext.tsx`. Replace the adapter methods in `src/services/api.ts` with real Google OAuth (`gmail.send`, `gmail.readonly`) and backend endpoints for production.
+- **Frontend (Vercel):** Import the repo, set **Root Directory** to `frontend` (uses `frontend/vercel.json`, build: `npm run build`, output: `dist`), and configure `VITE_*` env vars.
+- **Backend API & Email Worker (Render):** Deploy using [render.yaml](render.yaml) (`rootDir: server` for both `applyflow-api` and `applyflow-email-worker`, health check at `/health`).
+- **Database & Storage:** Supabase PostgreSQL + private `resumes` bucket.
+- **Queue:** Managed Redis (`REDIS_URL`).
+
+## Security Highlights
+
+- Gmail refresh/access tokens encrypted at rest with **AES-256-GCM**.
+- OAuth `state` signed with **HMAC-SHA256** and time-limited for CSRF protection.
+- Direct client access to `gmail_accounts` blocked via RLS; backend enforces Supabase JWT auth and `user_id` ownership checks.
+- MIME builder forbids CC/BCC and multiple recipients per message.
+- Unknown send outcomes are **never blindly retried**.
