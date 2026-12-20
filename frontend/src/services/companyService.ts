@@ -59,6 +59,17 @@ export const companyService = {
     await apiClient.delete(`/api/companies/${id}`)
   },
 
+  async bulkUpdateStatus(
+    ids: string[],
+    status: CompanyRecord['status'],
+  ): Promise<{ updated: number }> {
+    const { data } = await apiClient.post<{ updated: number }>('/api/companies/bulk-status', {
+      ids,
+      status,
+    })
+    return data
+  },
+
   async importRecords(records: Array<Partial<CompanyRecord>>): Promise<ImportResultResponse> {
     const { data } = await apiClient.post<ImportResultResponse>('/api/companies/import', {
       records,

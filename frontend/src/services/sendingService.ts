@@ -44,6 +44,12 @@ export const sendingService = {
     const { data } = await apiClient.get<SendingStats>('/api/sending/stats')
     return data
   },
+  async retryFailures(campaignId?: string): Promise<{ retried: number }> {
+    const { data } = await apiClient.post<{ retried: number }>('/api/sending/retry', {
+      ...(campaignId ? { campaign_id: campaignId } : {}),
+    })
+    return data
+  },
 
   /**
    * Opens Server-Sent Events stream for real-time campaign/queue updates.

@@ -1,12 +1,16 @@
 import type { Company, UserProfile } from '@/types'
 
 export const TEMPLATE_VARIABLES = [
-  { key: '{{company_name}}', label: 'Company Name', sample: 'Stripe' },
-  { key: '{{hr_name}}', label: 'HR / Recruiter Name', sample: 'Maya Lin' },
-  { key: '{{job_position}}', label: 'Job Position', sample: 'Frontend Engineer' },
-  { key: '{{job_type}}', label: 'Job Type', sample: 'Full-time' },
-  { key: '{{sender_name}}', label: 'Sender Name', sample: 'Aarav Patel' },
-  { key: '{{portfolio_url}}', label: 'Portfolio URL', sample: 'https://aaravpatel.dev' },
+  { key: '{{company_name}}', label: 'Company Name' },
+  { key: '{{hr_name}}', label: 'HR / Recruiter Name' },
+  { key: '{{job_position}}', label: 'Job Position' },
+  { key: '{{job_type}}', label: 'Job Type' },
+  { key: '{{company_website}}', label: 'Company Website' },
+  { key: '{{custom_message}}', label: 'Custom Message' },
+  { key: '{{sender_name}}', label: 'Sender Name' },
+  { key: '{{sender_email}}', label: 'Sender Email' },
+  { key: '{{sender_phone}}', label: 'Sender Phone' },
+  { key: '{{portfolio_url}}', label: 'Portfolio URL' },
 ] as const
 
 export function getVariableValue(
@@ -23,8 +27,16 @@ export function getVariableValue(
       return company?.position?.trim() || null
     case '{{job_type}}':
       return company?.jobType?.trim() || null
+    case '{{company_website}}':
+      return company?.website?.trim() || null
+    case '{{custom_message}}':
+      return company?.notes?.trim() || null
     case '{{sender_name}}':
       return profile.fullName?.trim() || null
+    case '{{sender_email}}':
+      return profile.email?.trim() || null
+    case '{{sender_phone}}':
+      return profile.phone?.trim() || null
     case '{{portfolio_url}}':
       return profile.portfolioUrl?.trim() || null
     default:
@@ -79,10 +91,6 @@ export function escapeHtml(input: string): string {
     .replace(/'/g, '&#39;')
 }
 
-/**
- * Renders template text into safe segments so React can highlight dynamic variables
- * without ever using dangerouslySetInnerHTML with unsanitized strings.
- */
 export interface RenderedSegment {
   text: string
   kind: 'text' | 'variable' | 'missing'

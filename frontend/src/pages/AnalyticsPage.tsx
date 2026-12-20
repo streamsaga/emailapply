@@ -22,10 +22,9 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatCard } from '@/components/StatCard'
 import { useApp } from '@/context/AppContext'
-import { DAILY_METRICS_DATA, MONTHLY_TRENDS_DATA } from '@/data/mockData'
 
 export function AnalyticsPage() {
-  const { companies, campaigns, queueItems, replies } = useApp()
+  const { companies, campaigns, queueItems, replies, analytics } = useApp()
 
   const summary = useMemo(() => {
     const totalApps = companies.filter((c) => c.status !== 'Not Applied').length
@@ -153,7 +152,7 @@ export function AnalyticsPage() {
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
-                  data={DAILY_METRICS_DATA}
+                  data={analytics.dailyActivity}
                   margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -266,7 +265,7 @@ export function AnalyticsPage() {
           <div className="h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
-                data={MONTHLY_TRENDS_DATA}
+                data={analytics.monthlyTrends}
                 margin={{ top: 8, right: 16, left: -16, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />

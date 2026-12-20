@@ -51,7 +51,7 @@ interface ImportDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   existingCompanies: Company[]
-  onImport: (rows: Omit<Company, 'id' | 'dateAdded'>[]) => number
+  onImport: (rows: Omit<Company, 'id' | 'dateAdded'>[]) => Promise<number>
 }
 
 function guessMapping(headers: string[]): Record<FieldKey, string> {
@@ -178,7 +178,7 @@ export function ImportDialog({
   const canProceedFromMapping =
     mapping.name !== '__skip__' && mapping.email !== '__skip__' && mapping.position !== '__skip__'
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     const toAdd: Omit<Company, 'id' | 'dateAdded'>[] = summary.willImport.map((r) => ({
       name: r.name,
       hrName: r.hrName,
@@ -188,8 +188,10 @@ export function ImportDialog({
       location: r.location || undefined,
       status: 'Not Applied',
     }))
-    const count = onImport(toAdd)
-    toast.success(`Imported ${count} ${count === 1 ? 'company' : 'companies'} successfully.`)
+    const count = await onImport(toAdd)
+    if (count > 0) {
+      toast.success(`Imported ${count} ${count === 1 ? 'company' : 'companies'} successfully.`)
+    }
     onOpenChange(false)
     reset()
   }

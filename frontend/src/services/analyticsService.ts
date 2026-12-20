@@ -18,6 +18,13 @@ export interface AnalyticsOverviewResponse {
     replied: number
     failed: number
   }>
+  monthlyTrends: Array<{
+    month: string
+    applications: number
+    accepted: number
+    replied: number
+    bouncedReported: number
+  }>
   campaignComparison: Array<{
     id: string
     name: string

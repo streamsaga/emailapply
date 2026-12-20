@@ -30,12 +30,11 @@ import { Progress } from '@/components/ui/progress'
 import { StatCard } from '@/components/StatCard'
 import { StatusBadge } from '@/components/StatusBadge'
 import { useApp } from '@/context/AppContext'
-import { DAILY_METRICS_DATA } from '@/data/mockData'
 import { formatRelativeDate, isValidEmail } from '@/lib/utils'
 
 export function DashboardPage() {
   const navigate = useNavigate()
-  const { profile, companies, campaigns, queueItems, replies, gmail } = useApp()
+  const { profile, companies, campaigns, queueItems, replies, gmail, analytics, refreshAll } = useApp()
 
   const firstName = profile.fullName.split(' ')[0] || profile.fullName
 
@@ -167,7 +166,7 @@ export function DashboardPage() {
             <div className="h-[260px] w-full pt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
-                  data={DAILY_METRICS_DATA}
+                  data={analytics.dailyActivity}
                   margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
                 >
                   <defs>
@@ -278,7 +277,10 @@ export function DashboardPage() {
                 <span>Last synced {formatRelativeDate(gmail.lastSyncAt)}</span>
                 <button
                   type="button"
-                  onClick={() => toast.success('Gmail thread sync is up to date.')}
+                  onClick={() => {
+                    void refreshAll()
+                    toast.success('Refreshed Gmail connection status.')
+                  }}
                   className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                 >
                   <RefreshCw className="h-3 w-3" />

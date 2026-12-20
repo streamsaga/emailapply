@@ -24,37 +24,54 @@ import {
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EmptyState } from '@/components/EmptyState'
 import { useApp } from '@/context/AppContext'
+import { attachmentService } from '@/services/attachmentService'
+import { extractApiError } from '@/lib/apiClient'
 import { cn, formatBytes, formatDate } from '@/lib/utils'
 import type { ResumeFile } from '@/types'
 
 export function ResumesPage() {
-  const { resumes, profile, addResume, renameResume, setDefaultResume, deleteResume } = useApp()
+  const { resumes, profile, uploadResume, renameResume, setDefaultResume, deleteResume } = useApp()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [previewTarget, setPreviewTarget] = useState<ResumeFile | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [renameTarget, setRenameTarget] = useState<ResumeFile | null>(null)
   const [newName, setNewName] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<ResumeFile | null>(null)
 
-  const handleFiles = (files: FileList | null) => {
+  const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return
     const file = files[0]
     if (!file.name.toLowerCase().endsWith('.pdf')) {
       toast.error('Only PDF resume files (.pdf) are supported.')
       return
     }
-    const blobUrl = URL.createObjectURL(file)
-    const nextVersion = `v${resumes.length + 1}.0`
-    addResume({
-      filename: file.name,
-      sizeBytes: file.size || 215000,
-      version: nextVersion,
-      isDefault: resumes.length === 0,
-      pages: 1,
-      targetRole: 'General Software Engineering',
-      blobUrl,
-    })
-    toast.success(`Uploaded ${file.name}.`)
+    setUploading(true)
+    try {
+      const nextVersion = `v${resumes.length + 1}.0`
+      const uploaded = await uploadResume(file, {
+        version: nextVersion,
+        isDefault: resumes.length === 0,
+        targetRole: 'General Software Engineering',
+      })
+      if (uploaded) {
+        toast.success(`Uploaded ${uploaded.filename}.`)
+      }
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const openPreview = async (res: ResumeFile) => {
+    setPreviewTarget(res)
+    setPreviewUrl(null)
+    try {
+      const url = await attachmentService.getPreviewUrl(res.id)
+      setPreviewUrl(url)
+    } catch (err) {
+      toast.error(extractApiError(err))
+    }
   }
 
   const openRename = (res: ResumeFile) => {
@@ -81,9 +98,9 @@ export function ResumesPage() {
             Organize versioned PDF resumes and choose your default attachment for campaigns.
           </p>
         </div>
-        <Button size="sm" onClick={() => fileInputRef.current?.click()}>
+        <Button size="sm" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
           <Upload className="h-4 w-4" />
-          Upload Resume
+          {uploading ? 'Uploading...' : 'Upload Resume'}
         </Button>
         <input
           ref={fileInputRef}
@@ -157,7 +174,7 @@ export function ResumesPage() {
               {/* Stylized miniature PDF document preview */}
               <button
                 type="button"
-                onClick={() => setPreviewTarget(res)}
+                onClick={() => void openPreview(res)}
                 className="group relative flex h-44 w-full items-center justify-center bg-surface-muted/70 p-4 border-b border-border overflow-hidden text-left"
               >
                 <div className="w-[140px] h-full rounded border border-border bg-white dark:bg-slate-900 p-3 shadow-xs flex flex-col gap-1.5">
@@ -258,40 +275,15 @@ export function ResumesPage() {
               · Uploaded {previewTarget ? formatDate(previewTarget.uploadedAt) : ''}
             </DialogDescription>
           </DialogHeader>
-          {previewTarget?.blobUrl ? (
+          {previewUrl ? (
             <iframe
-              src={previewTarget.blobUrl}
-              title={previewTarget.filename}
+              src={previewUrl}
+              title={previewTarget?.filename ?? 'Resume Preview'}
               className="h-[460px] w-full rounded-md border border-border bg-white"
             />
           ) : (
-            <div className="rounded-lg border border-border bg-white text-slate-900 p-8 space-y-4 max-h-[460px] overflow-y-auto">
-              <div className="border-b border-slate-200 pb-3">
-                <h2 className="text-xl font-bold tracking-tight">{profile.fullName}</h2>
-                <p className="text-xs text-slate-600 mt-1">
-                  {profile.email} · {profile.phone} · {profile.portfolioUrl} · {profile.location}
-                </p>
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                  Education
-                </h3>
-                <p className="text-xs font-medium">{profile.university}</p>
-                <p className="text-xs text-slate-600">{profile.roleTitle}</p>
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                  Target Focus — {previewTarget?.targetRole}
-                </h3>
-                <p className="text-xs text-slate-700 leading-relaxed">
-                  Built production React & TypeScript interfaces with accessible design systems,
-                  automated CI checks, and performance profiling. Reduced client bundle size by 34%
-                  and shipped real-time collaborative features used by 120,000+ monthly users.
-                </p>
-              </div>
-              <p className="text-[11px] text-slate-500 italic pt-2 border-t border-slate-200">
-                Sample preview rendered for demo file. Upload your own PDF to preview the actual file inline.
-              </p>
+            <div className="rounded-lg border border-border bg-background p-8 text-center text-xs text-muted-foreground">
+              Generating private preview URL for <strong className="text-foreground">{profile.fullName || 'your resume'}</strong>...
             </div>
           )}
           <DialogFooter>

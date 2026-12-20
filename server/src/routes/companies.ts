@@ -280,6 +280,26 @@ router.patch(
   }),
 )
 
+router.post(
+  '/bulk-status',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        ids: z.array(z.string().uuid()).min(1).max(500),
+        status: z.enum(['Not Applied', 'Queued', 'Sent', 'Replied', 'Rejected', 'Failed']),
+      })
+      .parse(req.body)
+    const supabase = getSupabaseAdmin()
+    const { error } = await supabase
+      .from('companies')
+      .update({ status: body.status })
+      .in('id', body.ids)
+      .eq('user_id', req.user!.id)
+    if (error) throw new AppError(error.message, 500, 'DB_ERROR')
+    res.json({ updated: body.ids.length })
+  }),
+)
+
 router.delete(
   '/:id',
   asyncHandler(async (req, res) => {

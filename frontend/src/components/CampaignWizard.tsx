@@ -130,12 +130,12 @@ export function CampaignWizard() {
     return true
   }
 
-  const handleSaveDraft = () => {
+  const handleSaveDraft = async () => {
     if (!name.trim()) {
       toast.error('Please enter a campaign name first.')
       return
     }
-    createCampaign({
+    const created = await createCampaign({
       name: name.trim(),
       description: description.trim() || undefined,
       companyIds: selectedCompanyIds,
@@ -149,11 +149,12 @@ export function CampaignWizard() {
       delaySeconds,
       approvedByUser: false,
     })
+    if (!created) return
     toast.success('Campaign saved as draft. No emails have been queued.')
     navigate('/campaigns')
   }
 
-  const handleApproveAndLaunch = () => {
+  const handleApproveAndLaunch = async () => {
     if (!approvalConfirmed) {
       toast.error('Please check the explicit approval confirmation first.')
       return
@@ -162,7 +163,7 @@ export function CampaignWizard() {
       toast.error('Connect your Gmail account in Settings before launching a campaign.')
       return
     }
-    createCampaign({
+    const created = await createCampaign({
       name: name.trim(),
       description: description.trim() || undefined,
       companyIds: selectedCompanyIds,
@@ -176,6 +177,7 @@ export function CampaignWizard() {
       delaySeconds,
       approvedByUser: true,
     })
+    if (!created) return
     toast.success(
       `Campaign approved! ${recipientAudit.valid} recipient(s) queued in Sending Queue.`,
     )
@@ -670,7 +672,7 @@ export function CampaignWizard() {
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={handleSaveDraft}>
+          <Button variant="secondary" onClick={() => void handleSaveDraft()}>
             Save as Draft
           </Button>
           {step < 5 ? (
@@ -680,7 +682,7 @@ export function CampaignWizard() {
           ) : (
             <Button
               disabled={!approvalConfirmed || recipientAudit.valid === 0}
-              onClick={handleApproveAndLaunch}
+              onClick={() => void handleApproveAndLaunch()}
             >
               <ShieldCheck className="h-4 w-4" />
               Approve & Queue Campaign

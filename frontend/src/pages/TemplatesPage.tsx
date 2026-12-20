@@ -54,7 +54,7 @@ export function TemplatesPage() {
     setIsDirty(true)
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!name.trim()) {
       toast.error('Please enter a template name.')
       return
@@ -63,13 +63,14 @@ export function TemplatesPage() {
       toast.error('Please enter an email subject.')
       return
     }
-    const saved = saveTemplate({
+    const saved = await saveTemplate({
       id: selectedId === 'new' ? undefined : selectedId,
       name: name.trim(),
       category,
       subject,
       body,
     })
+    if (!saved) return
     setSelectedId(saved.id)
     setIsDirty(false)
     toast.success(`Saved template "${saved.name}".`)

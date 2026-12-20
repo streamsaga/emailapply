@@ -65,6 +65,38 @@ router.get(
       if (bucket) bucket.replied++
     }
 
+    // Aggregate last 6 months strictly from persisted timestamps
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    const monthMap = new Map<
+      string,
+      { month: string; applications: number; accepted: number; replied: number; bouncedReported: number }
+    >()
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date()
+      d.setUTCDate(1)
+      d.setUTCMonth(d.getUTCMonth() - i)
+      const key = d.toISOString().slice(0, 7)
+      monthMap.set(key, {
+        month: monthNames[d.getUTCMonth()],
+        applications: 0,
+        accepted: 0,
+        replied: 0,
+        bouncedReported: 0,
+      })
+    }
+    for (const r of recipients) {
+      const key = String(r.sent_at || r.created_at).slice(0, 7)
+      const bucket = monthMap.get(key)
+      if (!bucket) continue
+      bucket.applications++
+      if (r.status === 'Accepted by Gmail') bucket.accepted++
+    }
+    for (const rep of replies) {
+      const key = String(rep.received_at).slice(0, 7)
+      const bucket = monthMap.get(key)
+      if (bucket) bucket.replied++
+    }
+
     res.json({
       totals: {
         totalCompanies: companies.length,
@@ -79,6 +111,7 @@ router.get(
         responseRate,
       },
       dailyActivity: Array.from(dayMap.values()),
+      monthlyTrends: Array.from(monthMap.values()),
       campaignComparison: campaigns.map((c) => ({
         id: c.id,
         name: c.name,

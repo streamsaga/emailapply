@@ -1,7 +1,10 @@
 import { Router } from 'express'
+import { z } from 'zod'
 import { getSupabaseAdmin } from '../config/supabase.js'
+import { isRedisConfigured } from '../config/env.js'
 import { requireAuth } from '../middleware/auth.js'
 import { asyncHandler, type AuthenticatedRequest } from '../middleware/errorHandler.js'
+import { enqueueRecipientJob } from '../services/queueService.js'
 import { eventBus } from '../services/eventBus.js'
 import { AppError } from '../utils/logger.js'
 
@@ -72,6 +75,78 @@ router.get(
       cancelled: list.filter((r) => r.status === 'Cancelled').length,
     }
     res.json(stats)
+  }),
+)
+
+/**
+ * POST /api/sending/retry — re-queues eligible temporary failures only (never Unknown Outcome).
+ */
+router.post(
+  '/retry',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ campaign_id: z.string().uuid().optional() }).parse(req.body ?? {})
+    const supabase = getSupabaseAdmin()
+
+    let query = supabase
+      .from('campaign_recipients')
+      .select('id, campaign_id, idempotency_key, attempt_count, max_attempts')
+      .eq('user_id', req.user!.id)
+      .eq('status', 'Failed')
+      .eq('retry_eligible', true)
+
+    if (body.campaign_id) {
+      query = query.eq('campaign_id', body.campaign_id)
+    }
+
+    const { data: candidates, error } = await query
+    if (error) throw new AppError(error.message, 500, 'DB_ERROR')
+
+    const eligible = (candidates ?? []).filter(
+      (r) => Number(r.attempt_count ?? 0) < Number(r.max_attempts ?? 3),
+    )
+
+    if (eligible.length === 0) {
+      res.json({ retried: 0 })
+      return
+    }
+
+    const ids = eligible.map((r) => r.id)
+    const now = new Date().toISOString()
+    const { error: updErr } = await supabase
+      .from('campaign_recipients')
+      .update({
+        status: 'Queued',
+        last_error_code: null,
+        last_error_message: null,
+        retry_eligible: false,
+        scheduled_for: now,
+      })
+      .in('id', ids)
+      .eq('user_id', req.user!.id)
+
+    if (updErr) throw new AppError(updErr.message, 500, 'DB_ERROR')
+
+    if (isRedisConfigured()) {
+      for (let i = 0; i < eligible.length; i++) {
+        const rec = eligible[i]
+        await enqueueRecipientJob(
+          {
+            userId: req.user!.id,
+            campaignId: rec.campaign_id,
+            campaignRecipientId: rec.id,
+            idempotencyKey: `${rec.idempotency_key}-retry-${Date.now()}`,
+          },
+          i * 30_000,
+        )
+      }
+    }
+
+    eventBus.publish(req.user!.id, {
+      type: 'queue_tick',
+      payload: { retried: eligible.length },
+    })
+
+    res.json({ retried: eligible.length })
   }),
 )
 

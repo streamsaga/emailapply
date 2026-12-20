@@ -14,12 +14,11 @@ import {
 import { StatusBadge } from '@/components/StatusBadge'
 import { EmptyState } from '@/components/EmptyState'
 import { useApp } from '@/context/AppContext'
-import { applyFlowService } from '@/services/api'
 import { cn, formatDate, formatRelativeDate } from '@/lib/utils'
 import type { ReplyStatus } from '@/types'
 
 export function RepliesPage() {
-  const { replies, markThreadRead, updateReplyStatus, sendReplyMessage } = useApp()
+  const { replies, markThreadRead, updateReplyStatus, refreshAll } = useApp()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [selectedId, setSelectedId] = useState<string>(replies[0]?.id ?? '')
@@ -55,8 +54,8 @@ export function RepliesPage() {
   const handleSync = async () => {
     setSyncing(true)
     try {
-      const res = await applyFlowService.syncGmailReplies()
-      toast.success(`Synced ${res.syncedThreads} Gmail threads.`)
+      await refreshAll()
+      toast.success('Refreshed replies from database.')
     } finally {
       setSyncing(false)
     }
@@ -64,9 +63,8 @@ export function RepliesPage() {
 
   const handleSendReply = () => {
     if (!activeThread || !replyDraft.trim()) return
-    sendReplyMessage(activeThread.id, replyDraft.trim())
+    toast.info('Open this thread in Gmail to reply directly — inline Gmail thread replies require gmail.readonly + threading scopes.')
     setReplyDraft('')
-    toast.success(`Reply sent to ${activeThread.contactName}.`)
   }
 
   return (

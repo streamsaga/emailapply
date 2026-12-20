@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Bell,
@@ -7,7 +7,6 @@ import {
   Lock,
   Mail,
   RefreshCw,
-  RotateCcw,
   Shield,
   Sliders,
   Trash2,
@@ -26,7 +25,6 @@ import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
 import { isBackendConfigured, extractApiError } from '@/lib/apiClient'
 import { authService } from '@/services/authService'
-import { applyFlowService } from '@/services/api'
 import { cn, formatBytes, formatDate } from '@/lib/utils'
 
 const SECTIONS = [
@@ -55,7 +53,7 @@ export function SettingsPage() {
     setDefaultResume,
     updateSendingPrefs,
     updateNotificationPrefs,
-    resetDemoData,
+    refreshAll,
   } = useApp()
   const { user } = useAuth()
 
@@ -73,15 +71,34 @@ export function SettingsPage() {
   const [signature, setSignature] = useState(profile.signature)
 
   const [disconnectOpen, setDisconnectOpen] = useState(false)
-  const [resetOpen, setResetOpen] = useState(false)
   const [connecting, setConnecting] = useState(false)
+
+  // Surface OAuth redirect outcomes returned from Google callback
+  useEffect(() => {
+    const connected = searchParams.get('gmail_connected')
+    const gmailError = searchParams.get('gmail_error')
+    if (connected === '1') {
+      const email = searchParams.get('email') || ''
+      toast.success(email ? `Connected Gmail account ${email}.` : 'Gmail account connected.')
+      void refreshAll()
+      const next = new URLSearchParams(searchParams)
+      next.delete('gmail_connected')
+      next.delete('email')
+      setSearchParams(next, { replace: true })
+    } else if (gmailError) {
+      toast.error(`Gmail connection failed: ${gmailError}`)
+      const next = new URLSearchParams(searchParams)
+      next.delete('gmail_error')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams, refreshAll])
 
   const selectTab = (id: SectionId) => {
     setSearchParams({ tab: id }, { replace: true })
   }
 
-  const handleSaveProfile = () => {
-    updateProfile({
+  const handleSaveProfile = async () => {
+    await updateProfile({
       fullName: pName.trim() || profile.fullName,
       roleTitle: pRole.trim(),
       university: pUniv.trim(),
@@ -96,21 +113,12 @@ export function SettingsPage() {
   const handleReconnectGmail = async () => {
     setConnecting(true)
     try {
-      if (isBackendConfigured && user) {
-        const authUrl = await authService.getGmailAuthUrl()
-        window.location.href = authUrl
+      if (!isBackendConfigured || !user) {
+        toast.error('Backend API URL is not configured.')
         return
       }
-      const res = await applyFlowService.connectGmailOAuth()
-      updateGmail({
-        connected: true,
-        email: res.email,
-        authorizedAt: res.authorizedAt,
-        lastSyncAt: res.authorizedAt,
-      })
-      toast.info(
-        'Backend not configured (VITE_API_BASE_URL). Set backend & Google OAuth keys for real Gmail OAuth.',
-      )
+      const authUrl = await authService.getGmailAuthUrl()
+      window.location.href = authUrl
     } catch (err) {
       toast.error(extractApiError(err))
     } finally {
@@ -120,12 +128,8 @@ export function SettingsPage() {
 
   const handleDisconnectGmail = async () => {
     try {
-      if (isBackendConfigured && user) {
-        await authService.disconnectGmail()
-      } else {
-        await applyFlowService.disconnectGmailOAuth()
-      }
-      updateGmail({ connected: false })
+      await authService.disconnectGmail()
+      updateGmail({ connected: false, email: '' })
       toast.info('Disconnected Gmail account. Active campaigns cannot send until reconnected.')
     } catch (err) {
       toast.error(extractApiError(err))
@@ -591,23 +595,10 @@ export function SettingsPage() {
               <CardHeader>
                 <CardTitle>Account Management</CardTitle>
                 <CardDescription>
-                  Export workspace records or reset the interactive demo dataset.
+                  Manage your signed-in ApplyFlow account ({profile.email || 'not signed in'}).
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-4">
-                  <div>
-                    <p className="text-xs font-semibold text-foreground">Reset demo data</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      Restore initial sample companies, campaigns, templates, resumes, and replies.
-                    </p>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => setResetOpen(true)}>
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Reset Workspace
-                  </Button>
-                </div>
-
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-error/30 bg-error-soft/40 p-4">
                   <div>
                     <p className="text-xs font-semibold text-error">Delete account</p>
@@ -619,7 +610,7 @@ export function SettingsPage() {
                     variant="destructive"
                     size="sm"
                     onClick={() =>
-                      toast.info('Account deletion is disabled in the interactive demo.')
+                      toast.info('Contact workspace support or remove your user directly in Supabase Auth.')
                     }
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -640,19 +631,6 @@ export function SettingsPage() {
         confirmLabel="Disconnect Gmail"
         destructive
         onConfirm={handleDisconnectGmail}
-      />
-
-      <ConfirmDialog
-        open={resetOpen}
-        onOpenChange={setResetOpen}
-        title="Reset workspace to demo defaults?"
-        description="Any companies, templates, resumes, or campaigns you created in this browser session will be replaced with the original sample dataset."
-        confirmLabel="Reset Data"
-        destructive
-        onConfirm={() => {
-          resetDemoData()
-          toast.success('Workspace reset to default demo data.')
-        }}
       />
     </div>
   )

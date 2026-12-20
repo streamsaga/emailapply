@@ -71,7 +71,7 @@ export function RegisterPage() {
         >
           <div className="space-y-1.5">
             <Label htmlFor="fullName">Full name</Label>
-            <Input id="fullName" placeholder="Aarav Patel" {...register('fullName')} />
+            <Input id="fullName" placeholder="Your full name" {...register('fullName')} />
             {errors.fullName && (
               <p className="text-[11px] text-error">{errors.fullName.message}</p>
             )}

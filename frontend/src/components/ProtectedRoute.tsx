@@ -4,13 +4,8 @@ import { Loader2 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { user, loading, authEnabled } = useAuth()
+  const { user, loading } = useAuth()
   const location = useLocation()
-
-  // Enforce real Supabase authentication whenever VITE_SUPABASE_URL & KEY are configured.
-  if (!authEnabled) {
-    return <>{children}</>
-  }
 
   if (loading) {
     return (

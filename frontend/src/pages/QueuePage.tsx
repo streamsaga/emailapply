@@ -3,8 +3,8 @@ import {
   AlertCircle,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
-  Send,
   XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -39,7 +39,7 @@ export function QueuePage() {
     resumeCampaign,
     cancelCampaign,
     retryEligibleFailures,
-    processNextQueueItem,
+    refreshAll,
   } = useApp()
 
   const activeCampaign =
@@ -130,8 +130,8 @@ export function QueuePage() {
             size="sm"
             variant="outline"
             disabled={counts.eligibleRetries === 0}
-            onClick={() => {
-              const count = retryEligibleFailures(
+            onClick={async () => {
+              const count = await retryEligibleFailures(
                 selectedCampaignId === 'ALL' ? undefined : selectedCampaignId,
               )
               toast.success(`Re-queued ${count} eligible failure${count === 1 ? '' : 's'}.`)
@@ -154,18 +154,14 @@ export function QueuePage() {
             )}
           <Button
             size="sm"
-            disabled={counts.queued + counts.sending === 0}
+            variant="secondary"
             onClick={() => {
-              const result = processNextQueueItem(
-                selectedCampaignId === 'ALL' ? undefined : selectedCampaignId,
-              )
-              if (result) {
-                toast.success(`Simulated dispatch: ${result.companyName} accepted by Gmail.`)
-              }
+              void refreshAll()
+              toast.success('Queue refreshed.')
             }}
           >
-            <Send className="h-3.5 w-3.5" />
-            Dispatch Next
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
           </Button>
         </div>
       </div>
@@ -359,9 +355,9 @@ export function QueuePage() {
             {errorDetailItem?.retryEligible && (
               <Button
                 size="sm"
-                onClick={() => {
-                  retryEligibleFailures(errorDetailItem.campaignId)
-                  toast.success('Eligible failed messages re-queued.')
+                onClick={async () => {
+                  const count = await retryEligibleFailures(errorDetailItem.campaignId)
+                  toast.success(`Re-queued ${count} eligible failure${count === 1 ? '' : 's'}.`)
                   setErrorDetailItem(null)
                 }}
               >
