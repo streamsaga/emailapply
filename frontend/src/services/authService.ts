@@ -1,8 +1,9 @@
-import { apiClient } from '@/lib/apiClient'
+import { apiClient, isBackendConfigured } from '@/lib/apiClient'
 import { supabase } from '@/lib/supabase'
 
 export interface GmailStatusResponse {
   configured: boolean
+  redirectUriValid?: boolean
   connected: boolean
   email: string | null
   scopes: string[]
@@ -14,7 +15,29 @@ export interface GmailStatusResponse {
 
 export const authService = {
   async signUp(email: string, password: string, fullName: string) {
-    if (!supabase) throw new Error('Supabase auth is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).')
+    if (!supabase) {
+      throw new Error('Supabase auth is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).')
+    }
+
+    // Prefer backend auto-confirmed registration so new users enter the dashboard immediately
+    if (isBackendConfigured) {
+      try {
+        await apiClient.post('/api/auth/register', { email, password, fullName })
+        const { data: loginData, error: loginErr } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
+        if (loginErr) throw loginErr
+        return loginData
+      } catch (err) {
+        // Fall through to standard Supabase signup only if backend auth endpoint is unavailable (503/network)
+        const status = (err as { response?: { status?: number } })?.response?.status
+        if (status && status !== 503 && status !== 502 && status !== 404) {
+          throw err
+        }
+      }
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,

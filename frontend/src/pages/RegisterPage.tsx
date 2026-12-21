@@ -41,7 +41,7 @@ export function RegisterPage() {
     setSubmitting(true)
     try {
       await signUp(values.email, values.password, values.fullName)
-      toast.success('Account created! Check your email to verify if confirmation is enabled.')
+      toast.success('Account created and ready to use!')
       navigate('/')
     } catch (err) {
       toast.error(extractApiError(err))

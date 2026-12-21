@@ -72,6 +72,7 @@ export function SettingsPage() {
 
   const [disconnectOpen, setDisconnectOpen] = useState(false)
   const [connecting, setConnecting] = useState(false)
+  const [gmailErrorMsg, setGmailErrorMsg] = useState<string | null>(null)
 
   // Surface OAuth redirect outcomes returned from Google callback
   useEffect(() => {
@@ -79,6 +80,7 @@ export function SettingsPage() {
     const gmailError = searchParams.get('gmail_error')
     if (connected === '1') {
       const email = searchParams.get('email') || ''
+      setGmailErrorMsg(null)
       toast.success(email ? `Connected Gmail account ${email}.` : 'Gmail account connected.')
       void refreshAll()
       const next = new URLSearchParams(searchParams)
@@ -86,6 +88,7 @@ export function SettingsPage() {
       next.delete('email')
       setSearchParams(next, { replace: true })
     } else if (gmailError) {
+      setGmailErrorMsg(gmailError)
       toast.error(`Gmail connection failed: ${gmailError}`)
       const next = new URLSearchParams(searchParams)
       next.delete('gmail_error')
@@ -112,15 +115,20 @@ export function SettingsPage() {
 
   const handleReconnectGmail = async () => {
     setConnecting(true)
+    setGmailErrorMsg(null)
     try {
       if (!isBackendConfigured || !user) {
-        toast.error('Backend API URL is not configured.')
+        const msg = 'Backend API URL is not configured.'
+        setGmailErrorMsg(msg)
+        toast.error(msg)
         return
       }
       const authUrl = await authService.getGmailAuthUrl()
       window.location.href = authUrl
     } catch (err) {
-      toast.error(extractApiError(err))
+      const msg = extractApiError(err)
+      setGmailErrorMsg(msg)
+      toast.error(msg)
     } finally {
       setConnecting(false)
     }
@@ -253,6 +261,11 @@ export function SettingsPage() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
+                {gmailErrorMsg && (
+                  <div className="rounded-md border border-error/30 bg-error-soft p-3 text-xs text-error leading-relaxed">
+                    <strong>Connection error:</strong> {gmailErrorMsg}
+                  </div>
+                )}
                 <div className="rounded-lg border border-border bg-background p-4 space-y-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">Gmail address</span>

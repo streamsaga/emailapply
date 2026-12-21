@@ -43,6 +43,14 @@ describe('Express API routes & auth isolation', () => {
     expect(res.body.config).toBeDefined()
   })
 
+  it('validates registration payload on POST /api/auth/register', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ fullName: 'A', email: 'not-an-email', password: '123' })
+    expect(res.status).toBe(400)
+    expect(res.body.code).toBe('VALIDATION_ERROR')
+  })
+
   it('rejects unauthenticated access to every private API route with 401', async () => {
     const protectedEndpoints = [
       '/api/auth/google',

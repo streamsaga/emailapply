@@ -37,7 +37,14 @@ export function LoginPage() {
       toast.success('Welcome back to ApplyFlow.')
       navigate('/')
     } catch (err) {
-      toast.error(extractApiError(err))
+      const msg = extractApiError(err)
+      if (/email not confirmed/i.test(msg)) {
+        toast.error(
+          'Email is not confirmed yet. Confirm it via Supabase Auth or disable "Confirm email" in Supabase Auth → Providers → Email.',
+        )
+      } else {
+        toast.error(msg)
+      }
     } finally {
       setSubmitting(false)
     }
