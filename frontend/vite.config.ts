@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 
 export default defineConfig({
+  base: '/',
+  appType: 'spa',
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
